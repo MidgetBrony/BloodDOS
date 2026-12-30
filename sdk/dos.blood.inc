@@ -1,0 +1,28 @@
+// Injected by blood-dos.py into the application's namespace.
+// Only explicit DOS effects are available; no hosted Blood runtime.
+pub extern service Dos {
+    fn write(s: [u8]) = "dos_write"
+    fn read() -> u32 = "dos_read"
+    fn put(ch: u32) = "dos_putchar"
+    fn key_pending() -> u32 = "dos_key_pending"
+    fn key_read() -> u32 = "dos_key_read"
+    fn ticks() -> u32 = "dos_ticks"
+    fn arg_len() -> u32 = "dos_arg_len"
+    fn arg_byte(index: u32) -> u32 = "dos_arg_byte"
+    fn open(path: [u8]) -> i32 = "dos_open"
+    fn create_new(path: [u8]) -> i32 = "dos_create_new"
+    fn read_byte(handle: i32) -> i32 = "dos_read_byte"
+    fn file_write(handle: i32, data: [u8]) -> i32 = "dos_file_write"
+    fn close(handle: i32) -> i32 = "dos_close"
+    fn start() = "dos_start"
+    fn finish() = "dos_finish"
+    fn keys() -> u32 = "dos_keys"
+    fn frame() = "dos_frame"
+    fn rect(x: i32, y: i32, w: u32, h: u32, color: u32) = "dos_rect"
+    fn text(col: u32, row: u32, color: u32, text: [u8]) = "dos_text"
+    fn palette(index: u32, red: u32, green: u32, blue: u32) = "dos_palette"
+    fn tone(divisor: u32) = "dos_tone"
+    fn gate() -> u32 = "dos_gate"
+    fn test_mode() -> u32 = "dos_test_mode"
+    fn capture() = "dos_capture"
+}

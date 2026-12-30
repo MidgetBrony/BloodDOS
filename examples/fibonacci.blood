@@ -1,0 +1,45 @@
+namespace dosdemo
+
+@overflow(wrap)
+pub fn fib(n: u32) -> u32 {
+    let a: u32 = 0
+    let b: u32 = 1
+    for _ in 0..n.to_u64() {
+        let next = a + b
+        a = b
+        b = next
+    }
+    a
+}
+
+@overflow(wrap)
+pub fn print_number(n: u32) needs { Dos } {
+    if n >= 10 {
+        Dos.put(48 + n / 10)
+    }
+    Dos.put(48 + n % 10)
+}
+
+@overflow(wrap)
+pub fn main() -> u8 {
+    provide { Dos } {
+        Dos.write(b"Blood on DOS! Fibonacci calculator\r\nEnter one digit (0-9): ")
+        let ch = Dos.read()
+        Dos.write(b"\r\n")
+        if ch < 48 || ch > 57 {
+            Dos.write(b"Invalid digit.\r\n")
+            return 1
+        }
+        Dos.write(b"Fibonacci result: ")
+        print_number(fib(ch - 48))
+        Dos.write(b"\r\nComputed in Blood. DOS bridge only handles I/O.\r\n")
+        0
+    }
+}
+
+test "Fibonacci values" {
+    assert fib(0) == 0
+    assert fib(1) == 1
+    assert fib(7) == 13
+    assert fib(9) == 34
+}

@@ -1,0 +1,8 @@
+namespace guard
+
+pub fn main() -> u8 {
+    provide { Dos } {
+        assert Dos.arg_len() == 0
+        0
+    }
+}

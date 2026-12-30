@@ -1,0 +1,8 @@
+namespace hello
+
+pub fn main() -> u8 {
+    provide { Dos } {
+        Dos.write(b"Hello from Blood on DOS!\r\n")
+        0
+    }
+}

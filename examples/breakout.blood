@@ -1,0 +1,315 @@
+namespace breakout
+
+pub const BG: u32 = 1
+pub const ALL_BRICKS: u32 = 0xffffffff
+pub const LEFT: u32 = 1
+pub const RIGHT: u32 = 2
+pub const SPACE: u32 = 4
+pub const ESC: u32 = 8
+pub const MUTE: u32 = 16
+pub const RESTART: u32 = 32
+
+@derive(Copy)
+pub struct Game {
+    pub paddle: i32 = 136
+    pub ball_x: i32 = 160
+    pub ball_y: i32 = 180
+    pub vx: i32 = 2
+    pub vy: i32 = -3
+    pub bricks: u32 = ALL_BRICKS
+    pub score: u32 = 0
+    pub lives: u32 = 3
+    // 0 serve, 1 play, 2 victory, 3 game over
+    pub phase: u32 = 0
+    pub previous: u32 = 0
+}
+
+@overflow(wrap)
+pub fn place_ball(mut g: Game) {
+    g.ball_x = g.paddle + 24
+    g.ball_y = 180
+    g.vx = 2
+    g.vy = -3
+}
+
+@overflow(wrap)
+pub fn step(mut g: Game, keys: u32) -> u32 {
+    let pressed = keys & ~g.previous
+    g.previous = keys
+    if pressed & RESTART != 0 || (g.phase >= 2 && pressed & SPACE != 0) {
+        g = Game {}
+        g.previous = keys
+        return 5
+    }
+    if g.phase >= 2 { return 0 }
+    if keys & LEFT != 0 && keys & RIGHT == 0 { g.paddle -= 6 }
+    if keys & RIGHT != 0 && keys & LEFT == 0 { g.paddle += 6 }
+    if g.paddle < 4 { g.paddle = 4 }
+    if g.paddle > 268 { g.paddle = 268 }
+    if g.phase == 0 {
+        place_ball(mut g)
+        if pressed & SPACE != 0 { g.phase = 1; return 2 }
+        return 0
+    }
+    let before_x = g.ball_x
+    let before_y = g.ball_y
+    g.ball_x += g.vx
+    g.ball_y += g.vy
+    let effect: u32 = 0
+    if g.ball_x < 4 { g.ball_x = 4; g.vx = -g.vx; effect = 1 }
+    if g.ball_x > 315 { g.ball_x = 315; g.vx = -g.vx; effect = 1 }
+    if g.ball_y < 26 { g.ball_y = 26; g.vy = -g.vy; effect = 1 }
+    for i in 0..32 {
+        let bit = 1u32 << i.to_u32()
+        if g.bricks & bit == 0 { continue }
+        let bx = 16 + (i % 8).to_i32() * 36
+        let by = 33 + (i / 8).to_i32() * 12
+        if g.ball_x + 2 >= bx && g.ball_x - 2 < bx + 32 && g.ball_y + 2 >= by && g.ball_y - 2 < by + 9 {
+            g.bricks &= ~bit
+            g.score += 10
+            if before_x + 2 < bx || before_x - 2 >= bx + 32 {
+                g.vx = -g.vx
+                g.ball_x = before_x
+            } else {
+                g.vy = -g.vy
+                g.ball_y = before_y
+            }
+            if g.bricks == 0 { g.phase = 2; return 5 }
+            effect = 3
+            break
+        }
+    }
+    if g.vy > 0 && before_y + 2 < 185 && g.ball_y + 2 >= 185 && g.ball_x + 2 >= g.paddle && g.ball_x - 2 < g.paddle + 48 {
+        let aim = g.ball_x - (g.paddle + 24)
+        g.vx = if aim < -16 { -3 } else if aim < -6 { -2 } else if aim < 0 { -1 } else if aim < 6 { 1 } else if aim < 16 { 2 } else { 3 }
+        g.vy = -3
+        g.ball_y = 182
+        effect = 2
+    }
+    if g.ball_y >= 190 {
+        g.lives -= 1
+        if g.lives == 0 { g.phase = 3 }
+        else { g.phase = 0; place_ball(mut g) }
+        effect = 4
+    }
+    effect
+}
+
+pub fn melody(frame: u32) -> u32 {
+    // Original two-bar arpeggio, C major / D minor colors. Zero is a rest.
+    match (frame / 6) % 16 {
+        0 => 262, 1 => 330, 2 => 392, 3 => 523,
+        4 => 440, 5 => 392, 6 => 330, 7 => 0,
+        8 => 294, 9 => 349, 10 => 440, 11 => 587,
+        12 => 523, 13 => 440, 14 => 349, _ => 0
+    }
+}
+
+pub fn sound(effect: u32, remaining: u32) -> u32 {
+    match effect {
+        1 => 523,
+        2 => 330,
+        3 => 990,
+        4 => if remaining > 4 { 220 } else { 131 },
+        5 => if remaining > 5 { 659 } else { 880 },
+        _ => 0
+    }
+}
+
+pub fn segments(n: u32) -> u32 {
+    match n {
+        0 => 63, 1 => 6, 2 => 91, 3 => 79, 4 => 102,
+        5 => 109, 6 => 125, 7 => 7, 8 => 127, _ => 111
+    }
+}
+
+@overflow(wrap)
+pub fn digit(n: u32, x: i32, y: i32) needs { Dos } {
+    let m = segments(n)
+    if m & 1 != 0 { Dos.rect(x+1,y,5,1,14) }
+    if m & 2 != 0 { Dos.rect(x+6,y+1,1,4,14) }
+    if m & 4 != 0 { Dos.rect(x+6,y+6,1,4,14) }
+    if m & 8 != 0 { Dos.rect(x+1,y+10,5,1,14) }
+    if m & 16 != 0 { Dos.rect(x,y+6,1,4,14) }
+    if m & 32 != 0 { Dos.rect(x,y+1,1,4,14) }
+    if m & 64 != 0 { Dos.rect(x+1,y+5,5,1,14) }
+}
+
+@overflow(wrap)
+pub fn hud(g: Game, muted: bool) needs { Dos } {
+    Dos.rect(0,0,320,24,0)
+    Dos.text(1,0,11,b"BLOOD BREAKOUT")
+    Dos.text(23,0,7,b"386 / DOS")
+    Dos.text(1,1,7,b"SCORE")
+    digit(g.score / 1000 % 10,56,10)
+    digit(g.score / 100 % 10,65,10)
+    digit(g.score / 10 % 10,74,10)
+    digit(g.score % 10,83,10)
+    Dos.text(17,1,7,b"LIVES")
+    digit(g.lives,184,10)
+    if muted { Dos.text(27,1,8,b"MUTE") }
+    else { Dos.text(27,1,10,b"SOUND ON") }
+    Dos.rect(0,24,320,1,11)
+}
+
+@overflow(wrap)
+pub fn bricks(g: Game) needs { Dos } {
+    for i in 0..32 {
+        if g.bricks & (1u32 << i.to_u32()) == 0 { continue }
+        let x = 16 + (i % 8).to_i32() * 36
+        let y = 33 + (i / 8).to_i32() * 12
+        let color = match i / 8 { 0 => 12, 1 => 14, 2 => 13, _ => 11 }
+        Dos.rect(x,y,32,9,color)
+        Dos.rect(x,y,32,1,15)
+        Dos.rect(x,y+8,32,1,8)
+    }
+}
+
+@overflow(wrap)
+priv fn render(g: Game, old: Game, muted: bool, old_muted: bool, full: bool) needs { Dos } {
+    if full || g.phase != old.phase || (g.bricks == ALL_BRICKS && old.bricks != ALL_BRICKS) {
+        Dos.rect(0,0,320,200,BG)
+        hud(g,muted)
+        Dos.text(1,24,15,b"ARROWS  SPACE SERVE  M MUTE  ESC EXIT")
+    } else {
+        Dos.rect(old.paddle,185,48,4,BG)
+        if old.phase <= 1 { Dos.rect(old.ball_x-2,old.ball_y-2,5,5,BG) }
+        if g.bricks != old.bricks {
+            for i in 0..32 {
+                let bit = 1u32 << i.to_u32()
+                if old.bricks & bit != 0 && g.bricks & bit == 0 {
+                    Dos.rect(16+(i%8).to_i32()*36,33+(i/8).to_i32()*12,32,9,BG)
+                }
+            }
+        }
+        if g.score != old.score || g.lives != old.lives || muted != old_muted { hud(g,muted) }
+    }
+    bricks(g)
+    Dos.rect(g.paddle,185,48,4,11)
+    Dos.rect(g.paddle,185,48,1,15)
+    if g.phase <= 1 { Dos.rect(g.ball_x-2,g.ball_y-2,5,5,15) }
+    if g.phase == 0 { Dos.text(11,14,14,b"SPACE TO SERVE") }
+    if g.phase == 2 { Dos.text(13,12,14,b"YOU WIN!"); Dos.text(8,14,15,b"SPACE TO PLAY AGAIN") }
+    if g.phase == 3 { Dos.text(12,12,12,b"GAME OVER"); Dos.text(8,14,15,b"SPACE TO PLAY AGAIN") }
+}
+
+@overflow(wrap)
+pub fn main() -> u8 {
+    provide { Dos } {
+        let mode = Dos.test_mode()
+        let demo = mode == 1
+        let manual_test = mode == 2
+        Dos.start()
+        let g = Game {}
+        let muted = false
+        let prev_muted = false
+        let prev_keys: u32 = 0
+        let frame: u32 = 0
+        let fx: u32 = 0
+        let remaining: u32 = 0
+        let previous_tone: u32 = 0
+        let gate_seen = false
+        let hit_seen = false
+        let keys_seen: u32 = 0
+        let mute_seen = false
+        let fresh = true
+        while true {
+            let keys = Dos.keys()
+            keys_seen |= keys
+            if keys & ESC != 0 { if manual_test { Dos.capture() }; break }
+            if demo {
+                keys = if g.ball_x < g.paddle+20 { LEFT } else if g.ball_x > g.paddle+28 { RIGHT } else { 0 }
+                if g.phase == 0 { keys |= SPACE }
+            }
+            if keys & MUTE != 0 && prev_keys & MUTE == 0 { muted = !muted }
+            prev_keys = keys
+            let old = g
+            let event = step(mut g,keys)
+            if event != 0 {
+                fx = event
+                remaining = if event >= 4 { 9 } else { 3 }
+                if event == 3 { hit_seen = true }
+            }
+            Dos.frame()
+            render(g,old,muted,prev_muted,fresh)
+            prev_muted = muted
+            fresh = false
+            let hz = if muted { 0 } else if remaining > 0 { sound(fx,remaining) } else { melody(frame) }
+            let divisor = if hz == 0 { 0 } else { 1193182 / hz }
+            if previous_tone != divisor { Dos.tone(divisor); previous_tone = divisor }
+            if Dos.gate() == 3 { gate_seen = true }
+            if muted && Dos.gate() == 0 { mute_seen = true }
+            if remaining > 0 { remaining -= 1 }
+            frame += 1
+            if demo && frame >= 240 { Dos.capture(); break }
+        }
+        Dos.finish()
+        if manual_test {
+            if keys_seen & 31 == 31 && gate_seen && mute_seen && Dos.gate() == 0 {
+                Dos.write(b"PASS: real keyboard make/break, serve, mute, exit.\r\n")
+                return 0
+            }
+            Dos.write(b"FAIL: real keyboard or mute.\r\n")
+            return 1
+        }
+        if demo {
+            if hit_seen && gate_seen && g.score > 0 && Dos.gate() == 0 {
+                Dos.write(b"PASS: rendered VGA; brick collision and PC speaker gate verified.\r\n")
+                return 0
+            }
+            Dos.write(b"FAIL: game or speaker integration.\r\n")
+            return 1
+        }
+        0
+    }
+}
+
+test "serve and paddle boundaries" {
+    let g = Game {}
+    for _ in 0..50 { let _ = step(mut g,LEFT) }
+    assert g.paddle == 4
+    assert g.ball_x == 28
+    let _ = step(mut g,SPACE)
+    assert g.phase == 1
+}
+
+test "brick collision removes exactly one brick" {
+    let g = Game { phase: 1, ball_x: 25, ball_y: 45, vx: 1, vy: -3 }
+    assert step(mut g,0) == 3
+    assert g.bricks == (ALL_BRICKS & ~1u32)
+    assert g.score == 10
+    assert g.vy == 3
+}
+
+test "paddle hits reverse the ball" {
+    let g = Game { phase: 1, ball_x: 155, ball_y: 181, vx: 1, vy: 3 }
+    assert step(mut g,0) == 2
+    assert g.vy == -3
+    assert g.ball_y == 182
+}
+
+test "miss costs a life and final miss ends game" {
+    let g = Game { phase: 1, ball_x: 20, ball_y: 195, vx: 1, vy: 3, lives: 2 }
+    assert step(mut g,0) == 4
+    assert g.lives == 1
+    assert g.phase == 0
+    g.phase = 1
+    g.ball_y = 195
+    g.ball_x = 20
+    g.vy = 3
+    assert step(mut g,0) == 4
+    assert g.phase == 3
+}
+
+test "last brick wins" {
+    let g = Game { phase: 1, ball_x: 25, ball_y: 45, vx: 1, vy: -3, bricks: 1 }
+    assert step(mut g,0) == 5
+    assert g.phase == 2
+}
+
+test "original music and effect frequencies" {
+    assert melody(0) == 262
+    assert melody(42) == 0
+    assert melody(96) == melody(0)
+    assert sound(3,3) == 990
+}

@@ -1,0 +1,7 @@
+* text=auto
+*.py text eol=lf
+*.S text eol=lf
+*.blood text eol=lf
+*.inc text eol=lf
+*.ld text eol=lf
+*.COM binary

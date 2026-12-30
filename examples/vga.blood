@@ -1,0 +1,24 @@
+namespace vga
+
+pub fn main() -> u8 {
+    provide { Dos } {
+        Dos.start()
+        Dos.start()
+        // Custom purple DAC entry; draw to the exact bottom-right pixel.
+        Dos.palette(42, 31, 0, 63)
+        Dos.rect(0,0,320,200,1)
+        Dos.rect(319,199,1,1,42)
+        Dos.rect(319,199,2,1,12)
+        Dos.rect(-1,0,1,1,12)
+        Dos.text(39,0,15,b"ABCDE")
+        Dos.text(40,0,15,b"INVALID")
+        let before = Dos.ticks()
+        Dos.tone(2712)
+        Dos.frame()
+        Dos.frame()
+        if Dos.ticks() == before || Dos.gate() != 3 { return 2 }
+        Dos.capture()
+        // Startup wrapper, not this app, restores speaker and video/IRQ.
+        0
+    }
+}
