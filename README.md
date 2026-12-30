@@ -57,6 +57,8 @@ Blood source -> Blood compiler (wasm32 LLVM IR)
 
 Linker section garbage collection removes unused bridge APIs. The SDK provides console IO, BIOS keyboard input/timer, DOS command tail and safe exclusive file creation/open/read/write/close, VGA 320×200 drawing/color/text, game key state, retrace timing and PC-speaker tones. See the [exact API/ABI contracts](docs/ABI.md).
 
+Use `--fixed16` for the pure Blood [Q16.16 fixed-point module](docs/FIXED16.md), useful for graphics, animation, and systems without hardware floating point.
+
 ## Tested examples
 
 | Example | What it exercises |
@@ -67,6 +69,7 @@ Linker section garbage collection removes unused bridge APIs. The SDK provides c
 | breakout | Original playable VGA Breakout game: bricks/score/lives, keyboard, music, sound effects |
 | vga | VGA boundary checks, DAC palette, timer, speaker, automatic cleanup |
 | guard | Compiler assertion trap and DOS exit status |
+| fixed16 | Optional integer-only Q16.16 arithmetic, rounding and error handling |
 
 The goal is to grow a small DOS-native library, not to pretend the full modern Blood runtime works on DOS. Missing runtime primitives are rejected by the builder. See [test results](docs/TEST-RESULTS.md).
 

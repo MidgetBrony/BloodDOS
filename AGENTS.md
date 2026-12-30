@@ -2,6 +2,8 @@
 
 BloodDOS is an independent experimental SDK targeting real-mode **386+ DOS .COM**, not an official Blood backend. Keep the project small, fully reproducible and public-safe.
 
+For fixed-point math use `sdk/fixed16.blood.inc` (`--fixed16`) and its documented wrapping/saturation rules. Do not add hosted runtime imports or float instructions to this integer-only module. Test edge cases and real DOS runtime operands.
+
 ## Before changing code
 - Read the official [Blood agent skill](https://github.com/anomalyco/blood/blob/v0.0.26/skills/blood/SKILL.md) at the exact compiler snapshot (v0.0.26, #2be6ca2d). Locate it in the release/repo; do not invent syntax.
 - Inspect with `blood pkg search <keyword>`, `blood map --sig '<pattern>'`, `blood show --sig <symbol>`, and `blood guide`. Existing hosted services may not work under DOS.

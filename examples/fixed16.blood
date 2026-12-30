@@ -1,0 +1,81 @@
+namespace fixed16
+
+@overflow(wrap)
+pub fn main() -> u8 {
+    provide { Dos } {
+        // Dynamic operands, so Clang cannot constant-fold the real DOS check.
+        if Dos.arg_len() < 2 { return 1 }
+        let ch=Dos.arg_byte(1)
+        if ch!=51 {return 2}
+        let three=fx16_from_int((ch-48).to_i32())
+        let half=FX16_ONE/2
+        let a=fx16_add_wrap(three,half)
+        if fx16_floor(a)!=3 || fx16_round(a)!=4 || fx16_trunc(-a)!=-3 {return 3}
+        if fx16_mul_sat(a,fx16_from_int(-2))!=fx16_from_int(-7) {return 4}
+        let d=fx16_div_sat(a,fx16_from_int(2))
+        if !d.ok || d.value!=114688 {return 5}
+        let neg=fx16_div_sat(-a,fx16_from_int(2))
+        if !neg.ok || neg.value != -114688 {return 6}
+        let z=fx16_div_sat(a,0)
+        if z.ok || z.value!=0 {return 7}
+        if fx16_texel_pow2(-a,63)!=60 {return 8}
+        if fx16_add_sat(FX16_MAX,a)!=FX16_MAX {return 9}
+        if fx16_sub_wrap(a,half)!=three || fx16_sub_sat(FX16_MIN,a)!=FX16_MIN {return 10}
+        if fx16_mul_wrap(a,half)!=114688 || fx16_scale_int_wrap(a,2)!=fx16_from_int(7) {return 11}
+        Dos.write(b"PASS: Q16.16 integer-only DOS arithmetic\r\n")
+        0
+    }
+}
+
+test "conversion and rounding" {
+    assert fx16_from_int(1)==FX16_ONE
+    assert fx16_from_int(-32768)==FX16_MIN
+    assert fx16_from_int(32768)==FX16_MAX
+    assert fx16_from_int(-32769)==FX16_MIN
+    assert fx16_floor(-1)==-1
+    assert fx16_trunc(-1)==0
+    assert fx16_round(32768)==1
+    assert fx16_round(-32768)==-1
+    assert fx16_round(FX16_MIN)==-32768
+    assert fx16_round(FX16_MAX)==32768
+}
+
+test "wrap and saturate" {
+    assert fx16_add_wrap(FX16_MAX,1)==FX16_MIN
+    assert fx16_sub_wrap(FX16_MIN,1)==FX16_MAX
+    assert fx16_add_sat(FX16_MAX,1)==FX16_MAX
+    assert fx16_sub_sat(FX16_MIN,1)==FX16_MIN
+    assert fx16_add_sat(-65536,32768)==-32768
+    assert fx16_mul_sat(FX16_MAX,FX16_MAX)==FX16_MAX
+    assert fx16_mul_sat(FX16_MIN,FX16_MAX)==FX16_MIN
+    assert fx16_mul_wrap(-1,32768)==-1
+    assert fx16_mul_sat(-98304,32768)==-49152
+}
+
+test "division including minimum and saturation" {
+    assert fx16_div_sat(65536,3*65536).value==21845
+    assert fx16_div_sat(-65536,3*65536).value==-21845
+    assert fx16_div_sat(FX16_MIN, FX16_MIN).value==FX16_ONE
+    assert fx16_div_sat(FX16_MAX,1).value==FX16_MAX
+    assert fx16_div_sat(FX16_MIN,1).value==FX16_MIN
+    assert fx16_div_sat(FX16_MIN,-1).value==FX16_MAX
+    assert fx16_div_sat(0,FX16_MIN).value==0
+    assert !fx16_div_sat(1,0).ok
+    assert fx16_texel_pow2(-1,63)==63
+    assert fx16_texel_pow2(65536*64,63)==0
+}
+
+test "deterministic division corpus" {
+    let seed: u32 = 0x12345678
+    for _ in 0..1000 {
+        seed=(seed.to_u64()*1664525+1013904223).to_u32()
+        let a=seed.to_i32()
+        seed=(seed.to_u64()*1664525+1013904223).to_u32()
+        let b=seed.to_i32()
+        if b==0 {continue}
+        let ref=(a.to_i64()*65536)/b.to_i64()
+        let q=fx16_div_sat(a,b)
+        assert q.ok
+        assert q.value==fx16_clamp_i64(ref)
+    }
+}

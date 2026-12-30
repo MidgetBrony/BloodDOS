@@ -19,3 +19,7 @@
 These are executable sizes, not memory-usage measurements. 1 MiB is the emulator configuration, not an assertion of actual program memory consumption. Tests do not establish physical machine compatibility, general Blood runtime support, or support for 8086/286, Linux/macOS builds, multitasking, networking, allocator or sound cards.
 
 Reproduce with `python tests/test_adapter.py`, `python tests/smoke.py` and (Windows) `python tests/keyboard-win.py`. The latter generates a directory and WAV in ignored build/, and uses a separately launched emulator process. No personal files or credentials are necessary for builds.
+
+## Fixed16 SDK module (2026-12-30)
+
+Optional --fixed16 module: FIXED.COM 932 bytes, 15 Blood functions, no floating-point instructions in retargeted IR and no new unresolved runtime dependencies. Four VM test groups include 1,000 deterministic division pairs checked against reference signed 64-bit quotient, edge rounding, saturation, wrap, and zero denominator. Actual DOSBox runtime operands via PSP argument, multiply/divide/negative rounding/overflow/texture indexing passed. All seven SDK COM examples, 11 Fibonacci guest cases, file I/O, VGA and speaker, assertion exit and host adapter guards passed. Existing six example binary sizes unchanged. No physical hardware claim.

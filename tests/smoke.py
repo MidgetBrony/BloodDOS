@@ -15,11 +15,11 @@ def main():
     ap.add_argument("--skip-build",action="store_true")
     a=ap.parse_args()
     dosbox=shutil.which(a.dosbox) or str(Path(a.dosbox).resolve())
-    names={"hello":"HELLO","fibonacci":"FIB","fileio":"FILEIO","breakout":"BREAKOUT","vga":"VGA","guard":"GUARD"}
+    names={"hello":"HELLO","fibonacci":"FIB","fileio":"FILEIO","breakout":"BREAKOUT","vga":"VGA","guard":"GUARD","fixed16":"FIXED"}
     if not a.skip_build:
         for src, exe in names.items():
             subprocess.run([sys.executable,str(ROOT/"blood-dos.py"),str(ROOT/"examples"/(src+".blood")),
-                            "-o",str(ROOT/"build"/(exe+".COM"))],check=True)
+                            "-o",str(ROOT/"build"/(exe+".COM"))]+(["--fixed16"] if src=="fixed16" else []),check=True)
     with tempfile.TemporaryDirectory(prefix="blooddos-guest-") as tmp:
         p=Path(tmp)
         for exe in names.values(): shutil.copyfile(ROOT/"build"/(exe+".COM"),p/(exe+".COM"))
@@ -33,6 +33,7 @@ def main():
                 "REN SCREEN.RAW GAME.RAW","REN PALETTE.RAW GAME.PAL",
                 "VGA.COM","if errorlevel 1 goto fail",
                 "GUARD.COM","if errorlevel 1 goto fail",
+                "FIXED.COM 3 > FIXED.TXT","if errorlevel 1 goto fail",
                 "GUARD.COM X","if errorlevel 128 goto fail","if not errorlevel 127 goto fail",
                 "HELLO.COM > AFTER.TXT","if errorlevel 1 goto fail",
                 "echo PASS > STATUS.TXT","goto done",":fail","echo FAIL > STATUS.TXT",":done"]
@@ -63,5 +64,6 @@ def main():
         check(len(vga)==64000 and vga[-1]==42 and vga[-320]==1,"VGA edge/bounds check")
         check(pal[42*3:42*3+3]==bytes([31,0,63]),"DAC palette check")
         check("Hello from Blood on DOS!" in (p/"AFTER.TXT").read_text(),"Console restoration failed")
-        print("PASS: hello, 11 Fibonacci cases, file I/O + errors + arguments, VGA + speaker + palette + bounds + timer, guard exit 127")
+        check("PASS: Q16.16 integer-only DOS arithmetic" in (p/"FIXED.TXT").read_text(),"Fixed-point API failed")
+        print("PASS: fixed16, hello, 11 Fibonacci cases, file I/O + errors + arguments, VGA + speaker + palette + bounds + timer, guard exit 127")
 if __name__=="__main__": main()

@@ -77,7 +77,7 @@ def build(args):
     with tempfile.TemporaryDirectory(prefix="blood-dos-") as tmp:
         p = Path(tmp)
         (p / "main.blood").write_text(text[:ns.end()] + "\n" +
-            (ROOT / "sdk/dos.blood.inc").read_text() + "\n" + text[ns.end():], encoding="utf-8")
+            (ROOT / "sdk/dos.blood.inc").read_text() + "\n" + ((ROOT / "sdk/fixed16.blood.inc").read_text() + "\n" if args.fixed16 else "") + text[ns.end():], encoding="utf-8")
         (p / "package.blood").write_text(
             f'Package {{ name: "{name}", version: "0.1.0", entry: "{name}.main", ffi: Ffi {{ symbols: ["dos_*"] }} }}\n',
             encoding="utf-8")
@@ -116,6 +116,7 @@ def main():
     parser.add_argument("--blood", default=os.environ.get("BLOOD","blood"))
     parser.add_argument("--llvm", default=os.environ.get("LLVM_BIN"))
     parser.add_argument("--keep-ir", action="store_true")
+    parser.add_argument("--fixed16", action="store_true", help="Include pure integer Q16.16 math helpers")
     try:
         build(parser.parse_args())
     except (ValueError, OSError, subprocess.SubprocessError) as e:
